@@ -22,7 +22,7 @@ class Settings extends \WC_Integration {
 	public function __construct() {
 		$this->id                 = self::ID;
 		$this->method_title       = __( 'Seatmap Pro', 'seatmap-pro-seating' );
-		$this->method_description = __( 'Copy both keys from the Seatmap Pro editor: open Admin and select your organization. When you save, the plugin checks the keys and turns on booking sessions for the organization, because buyers cannot hold seats without them.', 'seatmap-pro-seating' );
+		$this->method_description = __( 'Copy both keys from the Seatmap Pro editor: open the menu under your own name and choose Organization Settings. When you save, the plugin checks the keys and turns on booking sessions for the organization, because buyers cannot hold seats without them.', 'seatmap-pro-seating' );
 		$this->init_form_fields();
 		$this->init_settings();
 		add_action( 'woocommerce_update_options_integration_' . $this->id, array( $this, 'process_admin_options' ) );
@@ -47,7 +47,7 @@ class Settings extends \WC_Integration {
 				'title'             => __( 'Seats per order', 'seatmap-pro-seating' ),
 				'type'              => 'number',
 				'default'           => '10',
-				'description'       => __( 'The most seats that a buyer can have in the cart for one event.', 'seatmap-pro-seating' ),
+				'description'       => __( 'The most seats that a buyer can have in the cart for one event. Seatmap Pro holds up to 10 seats for one buyer, unless your own server has another limit.', 'seatmap-pro-seating' ),
 				'custom_attributes' => array(
 					'min' => '1',
 					'max' => '100',

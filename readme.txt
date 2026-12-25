@@ -4,7 +4,7 @@ Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,7 +43,7 @@ The plugin uses Seatmap Pro, a service that stores venue maps and seat availabil
 
 The plugin does not send the names, email addresses, or payment details of buyers.
 
-**Venue map in the browser.** On the page of a product with a seating plan, the buyer's browser loads the script that draws the map from cdn.jsdelivr.net and the map itself from booking.seatmap.pro. The browser gets your public key and never your secret key. Both services receive the IP address of the buyer, as with any web request.
+**Venue map in the browser.** On the page of a product with a seating plan, the buyer's browser loads the script that draws the map from cdn.jsdelivr.net and the map itself from booking.seatmap.pro. The browser gets your public key and never your secret key. The script also sends usage statistics to stat.seatmap.pro, such as clicks on seats and the address of the product page. All three services receive the IP address of the buyer, as with any web request.
 
 Seatmap Pro: [terms of service](https://seatmap.pro/terms-of-service/), [privacy policy](https://seatmap.pro/privacy/).
 jsDelivr: [terms of use](https://www.jsdelivr.com/terms), [privacy policy](https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net).
@@ -54,7 +54,7 @@ Before you start, create a venue and an event in the [Seatmap Pro editor](https:
 
 1. Install and activate WooCommerce.
 2. In WordPress, go to **Plugins > Add New > Upload Plugin**, choose the ZIP file of this plugin, then install and activate it.
-3. In the Seatmap Pro editor, open **Admin**, select your organization, and copy the secret API key and the public API key.
+3. In the Seatmap Pro editor, open the menu under your own name, choose **Organization Settings**, and copy the secret API key and the public API key.
 4. In WordPress, go to **WooCommerce > Settings > Integrations > Seatmap Pro**, enter both keys, and save.
 5. In the editor, open your event and copy its ID, which is the last part of the page address.
 6. In WordPress, edit a simple product, open the **Seating plan** tab, enter the event ID, and update the product.
@@ -91,6 +91,11 @@ Yes. Add the address of your server to `wp-config.php`:
 In **WooCommerce > Status > Logs**, source `seatmap-pro-seating`.
 
 == Changelog ==
+
+= 0.1.1 =
+* The instructions name the page where organization administrators find the API keys.
+* The readme names the address that receives usage statistics of the map.
+* The setting for seats per order explains the limit of Seatmap Pro.
 
 = 0.1.0 =
 * First version.

@@ -3,7 +3,7 @@
  * Plugin Name:          Seatmap Pro Seating
  * Plugin URI:           https://github.com/sentry-i-am/seatmap-pro-woocommerce
  * Description:          Sell numbered seats with WooCommerce. Buyers choose seats on a Seatmap Pro venue map.
- * Version:              0.1.0
+ * Version:              0.1.1
  * Requires at least:    7.1
  * Requires PHP:         7.4
  * Requires Plugins:     woocommerce
@@ -22,7 +22,7 @@ namespace SeatmapPro\Seating;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION          = '0.1.0';
+const VERSION          = '0.1.1';
 const PLUGIN_FILE      = __FILE__;
 const RENDERER_VERSION = '1.76.0';
 
