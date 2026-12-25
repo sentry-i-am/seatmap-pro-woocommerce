@@ -1,0 +1,9 @@
+.distignore
+.git
+.github
+.gitignore
+.site
+README.md
+node_modules
+package-lock.json
+tests

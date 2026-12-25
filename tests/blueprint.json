@@ -1,0 +1,10 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "features": { "networking": true },
+  "steps": [
+    { "step": "installPlugin", "pluginData": { "resource": "wordpress.org/plugins", "slug": "woocommerce" }, "options": { "activate": true } },
+    { "step": "installPlugin", "pluginData": { "resource": "wordpress.org/plugins", "slug": "plugin-check" }, "options": { "activate": false } },
+    { "step": "setSiteOptions", "options": { "woocommerce_coming_soon": "no", "woocommerce_currency": "EUR", "woocommerce_default_country": "DE", "woocommerce_onboarding_profile": { "skipped": true }, "woocommerce_enable_guest_checkout": "yes", "permalink_structure": "/%postname%/", "woocommerce_custom_orders_table_enabled": "yes" } },
+    { "step": "activatePlugin", "pluginPath": "seatmap-pro-seating/seatmap-pro-seating.php" }
+  ]
+}

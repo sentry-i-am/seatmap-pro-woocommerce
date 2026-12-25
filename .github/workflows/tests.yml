@@ -1,0 +1,43 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Every Monday at 06:00 UTC, so a change in WordPress or WooCommerce shows up within a week.
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: WordPress ${{ matrix.wp }}, PHP ${{ matrix.php }}, orders in ${{ matrix.orders }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest versions from the plugin header, then the latest ones.
+          - { wp: '7.1', php: '7.4', orders: posts }
+          - { wp: latest, php: '8.3', orders: hpos }
+          - { wp: latest, php: '8.5', orders: hpos }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install --no-save @wp-playground/cli@3.1.72
+      - run: tests/run.sh ${{ matrix.php }} ${{ matrix.orders }}
+        env:
+          WP: ${{ matrix.wp }}
+
+  plugin-check:
+    name: Plugin Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install --no-save @wp-playground/cli@3.1.72
+      - run: tests/check.sh

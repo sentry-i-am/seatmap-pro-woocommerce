@@ -1,0 +1,6 @@
+.smpro-picker { margin-block: 1.5em; }
+.smpro-map { position: relative; height: min( 70vh, 600px ); min-height: 360px; border: 1px solid rgba( 0, 0, 0, 0.15 ); }
+.smpro-message:empty { display: none; }
+.smpro-seats { margin: 1em 0; padding-inline-start: 1.25em; }
+.smpro-seats:empty { display: none; }
+.smpro-total { font-weight: 600; }
