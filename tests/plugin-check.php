@@ -7,10 +7,6 @@
 
 list( $share, $shares ) = array_map( 'intval', explode( 'of', end( $argv ) ) );
 
-// The map program is part of the Seatmap Pro service and its license does not allow a copy in a GPL plugin, so the page
-// loads it from the npm mirror. The readme names the address.
-$known = array( 'PluginCheck.CodeAnalysis.Offloading.OffloadedContent' );
-
 $_SERVER['HTTP_HOST'] = '127.0.0.1';
 error_reporting( E_ALL & ~E_DEPRECATED );
 require '/wordpress/wp-load.php';
@@ -40,13 +36,12 @@ foreach ( $checks as $i => $slug ) {
 		foreach ( $files as $file => $lines ) {
 			foreach ( $lines as $line => $columns ) {
 				foreach ( array_merge( ...array_values( $columns ) ) as $finding ) {
-					$is_known = in_array( $finding['code'], $known, true );
-					$failed  += $is_known ? 0 : 1;
-					echo $is_known ? 'KNOWN ' : '', "$type $file:$line {$finding['code']} ", wp_strip_all_tags( $finding['message'] ), "\n";
+					++$failed;
+					echo "$type $file:$line {$finding['code']} ", wp_strip_all_tags( $finding['message'] ), "\n";
 				}
 			}
 		}
 	}
 }
-echo "$done checks, $failed new findings\n";
+echo "$done checks, $failed findings\n";
 exit( $failed || ! $done ? 1 : 0 );

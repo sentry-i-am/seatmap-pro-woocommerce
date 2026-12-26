@@ -47,6 +47,7 @@ return array(
 		$html = ob_get_clean();
 		has( 'smpro-map', $html, 'map' );
 		same( false, strpos( $html, 'secret' ), 'secret key in the page' );
+		same( 'https://booking.seatmap.pro/static/seatmap-booking-renderer.js', wp_scripts()->registered['seatmap-pro-map']->src, 'map program' );
 	},
 
 	'cart: seats are held and each has its price' => static function ( Shop $shop ) {

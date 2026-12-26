@@ -5,6 +5,16 @@
 const fill = ( template, ...values ) =>
 	values.reduce( ( text, value, i ) => text.replace( `%${ i + 1 }$s`, value ).replace( '%s', value ), template );
 
+// Themes and speed plugins can move or defer the map program, so it may arrive after this file.
+const mapProgram = () =>
+	new Promise( ( resolve ) => {
+		if ( window.SeatmapBookingRenderer || document.readyState === 'complete' ) {
+			resolve();
+		} else {
+			window.addEventListener( 'load', resolve, { once: true } );
+		}
+	} );
+
 async function start( root ) {
 	const config = JSON.parse( root.dataset.smpro );
 	const find = ( name ) => root.querySelector( `.smpro-${ name }` );
@@ -46,8 +56,8 @@ async function start( root ) {
 	};
 
 	try {
-		const { SeatmapBookingRenderer } = await import( config.renderer );
-		renderer = new SeatmapBookingRenderer( find( 'map' ), {
+		await mapProgram();
+		renderer = new window.SeatmapBookingRenderer( find( 'map' ), {
 			publicKey: config.publicKey,
 			baseUrl: config.apiUrl,
 			onSeatSelect: ( { id } ) => {

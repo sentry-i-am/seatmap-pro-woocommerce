@@ -269,12 +269,12 @@ class Product {
 				'price' => (float) wc_get_price_to_display( $product, array( 'price' => (float) $price['price'] ) ),
 			);
 		}
-		$config = array(
+		$service = defined( 'SEATMAP_PRO_PUBLIC_API_URL' ) ? untrailingslashit( SEATMAP_PRO_PUBLIC_API_URL ) : Api::url();
+		$config  = array(
 			'productId' => $product->get_id(),
 			'eventId'   => $event_id,
 			'publicKey' => Settings::public_key(),
-			'apiUrl'    => ( defined( 'SEATMAP_PRO_PUBLIC_API_URL' ) ? untrailingslashit( SEATMAP_PRO_PUBLIC_API_URL ) : Api::url() ) . '/api/public/v1.0/',
-			'renderer'  => 'https://cdn.jsdelivr.net/npm/@seatmap.pro/renderer@' . RENDERER_VERSION . '/+esm',
+			'apiUrl'    => $service . '/api/public/v1.0/',
 			'addUrl'    => \WC_AJAX::get_endpoint( Cart::ACTION ),
 			'maxSeats'  => max( 0, Settings::max_seats() - count( Cart::seats( $event_id ) ) ),
 			'inCart'    => array_keys( Cart::seats( $event_id ) ),
@@ -294,6 +294,8 @@ class Product {
 				'error'   => __( 'The seats were not added to the cart. Try again.', 'seatmap-pro-seating' ),
 			),
 		);
+		// The map program is a part of the Seatmap Pro service, so it comes from the same server as the map.
+		wp_enqueue_script( 'seatmap-pro-map', $service . '/static/seatmap-booking-renderer.js', array(), VERSION, true );
 		wp_enqueue_script_module( 'seatmap-pro-seating', plugins_url( 'assets/seat-picker.js', PLUGIN_FILE ), array(), VERSION );
 		wp_enqueue_style( 'seatmap-pro-seating', plugins_url( 'assets/seat-picker.css', PLUGIN_FILE ), array(), VERSION );
 		?>
