@@ -141,6 +141,35 @@ class Shop {
 		return wc_get_order( $result );
 	}
 
+	/** Places an order and pays it. */
+	public function paid_order( array $seats ) {
+		$this->add( $this->product(), $seats );
+		$order = $this->order();
+		$order->payment_complete();
+		return $order;
+	}
+
+	/** Refunds the line of one seat. */
+	public function refund( $order, $seat ) {
+		foreach ( $order->get_items() as $id => $item ) {
+			if ( (int) $item->get_meta( Orders::SEAT ) === $seat ) {
+				wc_create_refund( array( 'order_id' => $order->get_id(), 'amount' => 25, 'line_items' => array( $id => array( 'qty' => 1, 'refund_total' => 25 ) ) ) );
+			}
+		}
+	}
+
+	/** Attempts to return seats of an order that are planned for later. */
+	public function planned( $order ) {
+		return array_values(
+			array_filter(
+				as_get_scheduled_actions( array( 'hook' => Orders::RELEASE_ACTION, 'status' => 'pending', 'per_page' => 50 ) ),
+				static function ( $action ) use ( $order ) {
+					return $action->get_args()[0] === $order->get_id();
+				}
+			)
+		);
+	}
+
 	/** Places an order in the checkout block. */
 	public function order_from_block() {
 		add_filter( 'woocommerce_store_api_disable_nonce_check', '__return_true' );

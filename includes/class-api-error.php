@@ -29,6 +29,13 @@ class Api_Error extends \Exception {
 	public $seats;
 
 	/**
+	 * Whether the call can be sent again later.
+	 *
+	 * @var bool
+	 */
+	public $repeatable = true;
+
+	/**
 	 * Creates the error.
 	 *
 	 * @param string $message    Message for the log.

@@ -262,26 +262,56 @@ class Api {
 	}
 
 	/**
-	 * Returns single sold seats to sale.
+	 * Returns single seats that a session sold to sale. Its other seats stay sold.
 	 *
 	 * @param string $event_id   Event ID.
 	 * @param string $session_id Session ID that sold them.
 	 * @param int[]  $seat_ids   Seat IDs.
+	 * @throws Api_Error If the state of the seats is unknown.
 	 */
-	public static function revert_sale( $event_id, $session_id, array $seat_ids ) {
+	public static function release_seats( $event_id, $session_id, array $seat_ids ) {
+		try {
+			// Returns only what the session still owns, so a repeat never touches the seat of another buyer.
+			self::call_private( 'POST', "v2.0/session/$session_id/release-items", array( 'seats' => array_values( $seat_ids ) ) );
+		} catch ( Api_Error $error ) {
+			// Seatmap Pro before 1.77.0 does not have this address. It answers 404 without an error code.
+			if ( 404 !== $error->getCode() || '' !== $error->error_code ) {
+				throw $error;
+			}
+			self::revert_sale( $event_id, $session_id, $seat_ids );
+		}
+	}
+
+	/**
+	 * Returns single sold seats to sale in Seatmap Pro before 1.77.0. Later versions refuse this for seats of a session.
+	 *
+	 * This call does not check who bought the seats. If its answer is lost, a seat may be free already and have a new
+	 * buyer soon, so it must not be sent again.
+	 *
+	 * @param string $event_id   Event ID.
+	 * @param string $session_id Session ID that sold them.
+	 * @param int[]  $seat_ids   Seat IDs.
+	 * @throws Api_Error If the state of the seats is unknown.
+	 */
+	private static function revert_sale( $event_id, $session_id, array $seat_ids ) {
 		$seats = array_map(
 			static function ( $id ) {
 				return array( 'id' => (int) $id );
 			},
 			array_values( $seat_ids )
 		);
-		self::call_private(
-			'POST',
-			'v2.0/booking/revertsale?eventId=' . rawurlencode( $event_id ),
-			array(
-				'sessionId' => $session_id,
-				'seats'     => $seats,
-			)
-		);
+		try {
+			self::call_private(
+				'POST',
+				'v2.0/booking/revertsale?eventId=' . rawurlencode( $event_id ),
+				array(
+					'sessionId' => $session_id,
+					'seats'     => $seats,
+				)
+			);
+		} catch ( Api_Error $error ) {
+			$error->repeatable = false;
+			throw $error;
+		}
 	}
 }

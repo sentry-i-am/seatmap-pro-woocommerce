@@ -28,6 +28,7 @@ class Orders {
 	const LAST_ORDER     = 'seatmap_pro_order';
 	const UNPAID         = array( 'pending', 'failed', 'checkout-draft' );
 	const MAX_ATTEMPTS   = 6;
+	const GUIDE          = 'https://seatmap.pro/knowledge-base/ticketing-plugins/woocommerce/#troubleshooting';
 
 	/**
 	 * Adds the hooks.
@@ -415,21 +416,44 @@ class Orders {
 	private static function release_session( $order_id, $event_id, $session_id, $seat_id = 0, $attempt = 1 ) {
 		try {
 			if ( $seat_id ) {
-				Api::revert_sale( $event_id, $session_id, array( $seat_id ) );
+				Api::release_seats( $event_id, $session_id, array( $seat_id ) );
 			} else {
 				Api::release( $session_id );
 			}
 		} catch ( Api_Error $error ) {
 			log_error( "Order $order_id: the seats were not returned to sale, attempt $attempt. " . $error->getMessage() );
-			if ( $attempt < self::MAX_ATTEMPTS ) {
+			if ( $error->repeatable && $attempt < self::MAX_ATTEMPTS ) {
 				as_schedule_single_action( time() + 5 * MINUTE_IN_SECONDS * $attempt, self::RELEASE_ACTION, array( $order_id, $event_id, $session_id, $seat_id, $attempt + 1 ), 'seatmap-pro-seating' );
 				return;
 			}
 			$order = wc_get_order( $order_id );
 			if ( $order instanceof \WC_Order ) {
-				$order->add_order_note( __( 'Attention: Seatmap Pro did not confirm that the seats of this order returned to sale. Release them in the Seatmap Pro editor.', 'seatmap-pro-seating' ) );
+				$order->add_order_note( self::by_hand( $order, $event_id, $seat_id ) );
 			}
 		}
+	}
+
+	/**
+	 * Note about seats that did not return to sale. It names a refunded seat, because the rest of its order stays sold.
+	 *
+	 * @param \WC_Order $order    Order.
+	 * @param string    $event_id Event ID.
+	 * @param int       $seat_id  Seat ID, or 0 for all seats of the order.
+	 * @return string
+	 */
+	private static function by_hand( $order, $event_id, $seat_id ) {
+		if ( ! $seat_id ) {
+			/* translators: %s: address of the instructions. */
+			return sprintf( __( 'Attention: Seatmap Pro did not confirm that the seats of this order returned to sale. <a href="%s">Return them by hand</a>.', 'seatmap-pro-seating' ), self::GUIDE );
+		}
+		$seat = '';
+		foreach ( $order->get_items() as $item ) {
+			if ( (int) $item->get_meta( self::SEAT ) === $seat_id && (string) $item->get_meta( self::EVENT ) === $event_id ) {
+				$seat = Cart::label( self::names( $item ) );
+			}
+		}
+		/* translators: 1: name of the seat, 2: ID of the seat, 3: address of the instructions. */
+		return sprintf( __( 'Attention: Seatmap Pro did not confirm that one refunded seat returned to sale: %1$s (seat ID %2$d). <a href="%3$s">Return only this seat by hand</a>.', 'seatmap-pro-seating' ), esc_html( $seat ), $seat_id, self::GUIDE );
 	}
 
 	/**
