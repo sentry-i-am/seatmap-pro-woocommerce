@@ -24,9 +24,8 @@ return array(
 
 	'product: a wrong event ID keeps the saved event' => static function ( Shop $shop ) {
 		$product = $shop->product();
-		$_POST   = array( 'seatmap_pro_event_id' => 'https://evil.example/' );
 		require_once WC_ABSPATH . 'includes/admin/class-wc-admin-meta-boxes.php';
-		Product::save( $product );
+		$shop->save( $product, array( 'seatmap_pro_event_id' => 'https://evil.example/' ) );
 		same( Fake_Api::EVENT, Product::event_id( $product ), 'event' );
 	},
 
@@ -34,10 +33,20 @@ return array(
 		$product         = $shop->product();
 		$shop->api->down = array( 'prices' );
 		require_once WC_ABSPATH . 'includes/admin/class-wc-admin-meta-boxes.php';
-		$_POST = array( 'seatmap_pro_event_id' => Fake_Api::EVENT, 'seatmap_pro_price' => array( 1 => '30' ) );
-		Product::save( $product );
+		$shop->save( $product, array( 'seatmap_pro_event_id' => Fake_Api::EVENT, 'seatmap_pro_price' => array( 1 => '30' ) ) );
 		same( '30', Product::prices( $product )[1]['price'], 'new price' );
 		same( '40.5', Product::prices( $product )[2]['price'], 'old price' );
+	},
+
+	'product: nothing is saved without the nonce of the form or the right to edit' => static function ( Shop $shop ) {
+		$product = $shop->product();
+		$change  = array( 'seatmap_pro_event_id' => Fake_Api::EVENT, 'seatmap_pro_price' => array( 1 => '1' ) );
+		$shop->save( $product, $change + array( 'woocommerce_meta_nonce' => 'wrong' ) );
+		same( '25', Product::prices( $product )[1]['price'], 'price after a wrong nonce' );
+		$shop->save( $product, $change, 0 );
+		same( '25', Product::prices( $product )[1]['price'], 'price after a request of a guest' );
+		$shop->save( $product, $change );
+		same( '1', Product::prices( $product )[1]['price'], 'price after a right request' );
 	},
 
 	'page: the map gets the public key only' => static function ( Shop $shop ) {
@@ -57,6 +66,43 @@ return array(
 		same( 'open', $shop->api->state( 101 ), 'seat' );
 		WC()->cart->calculate_totals();
 		same( 65.5, (float) WC()->cart->get_total( 'edit' ), 'total' );
+	},
+
+	'cart: a request without the nonce of this buyer changes nothing' => static function ( Shop $shop ) {
+		$product = $shop->product();
+		$seats   = '[{"id":101,"section":10}]';
+		$other   = static function () {
+			return 't_another_buyer';
+		};
+		add_filter( 'nonce_user_logged_out', $other, 99 );
+		$foreign = $shop->nonce();
+		remove_filter( 'nonce_user_logged_out', $other, 99 );
+		foreach ( array( '', 'wrong', $foreign ) as $nonce ) {
+			$answer = $shop->post( $product, $seats, $nonce );
+			same( false, $answer['success'], "answer to the nonce '$nonce'" );
+			has( 'could not confirm your request', $answer['data']['message'], 'message' );
+		}
+		same( array(), $shop->in_cart(), 'cart' );
+		same( 'free', $shop->api->state( 101 ), 'seat' );
+		same( true, $shop->post( $product, $seats )['success'], 'answer to the right nonce' );
+	},
+
+	'cart: the nonce of a guest belongs to a session' => static function ( Shop $shop ) {
+		$nonce = $shop->nonce();
+		same( true, WC()->session->has_session(), 'session' );
+		add_filter( 'nonce_user_logged_out', '__return_zero', 99 );
+		$shared = wp_create_nonce( Cart::NONCE );
+		remove_filter( 'nonce_user_logged_out', '__return_zero', 99 );
+		same( false, $nonce === $shared, 'same nonce for all guests' );
+	},
+
+	'page: the nonce is not printed, because the page can come from a cache' => static function ( Shop $shop ) {
+		$GLOBALS['product'] = $shop->product();
+		ob_start();
+		Product::render_map();
+		$html = ob_get_clean();
+		has( Cart::NONCE_ACTION, $html, 'address of the nonce' );
+		same( false, strpos( $html, $shop->nonce() ), 'nonce in the page' );
 	},
 
 	'cart: the price comes from the server, not from the browser' => static function ( Shop $shop ) {

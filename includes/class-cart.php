@@ -14,8 +14,12 @@ defined( 'ABSPATH' ) || exit;
  */
 class Cart {
 
-	const ACTION = 'seatmap_pro_add_seats';
-	const ITEM   = 'seatmap_pro';
+	const ACTION       = 'seatmap_pro_add_seats';
+	const NONCE_ACTION = 'seatmap_pro_nonce';
+	const ITEM         = 'seatmap_pro';
+
+	// WooCommerce ties a nonce to the session of a guest only if its name starts with "woocommerce".
+	const NONCE = 'woocommerce-seatmap-pro-add-seats';
 
 	/**
 	 * Whether the plugin itself adds or removes lines at the moment.
@@ -29,6 +33,7 @@ class Cart {
 	 */
 	public static function register() {
 		add_action( 'wc_ajax_' . self::ACTION, array( __CLASS__, 'add_seats' ) );
+		add_action( 'wc_ajax_' . self::NONCE_ACTION, array( __CLASS__, 'send_nonce' ) );
 		add_filter( 'woocommerce_add_to_cart_validation', array( __CLASS__, 'require_seat' ), 10, 2 );
 		add_filter( 'woocommerce_add_cart_item_data', array( __CLASS__, 'require_seat_data' ), 10, 2 );
 		add_action( 'woocommerce_before_calculate_totals', array( __CLASS__, 'set_prices' ), 20 );
@@ -91,15 +96,27 @@ class Cart {
 	}
 
 	/**
-	 * Handles the button under the map.
+	 * Gives the buyer a nonce for the button under the map.
 	 *
-	 * Like the add-to-cart request of WooCommerce, it works without a nonce: the product page can come from a cache.
+	 * It is not printed on the product page, because that page can come from a cache. A guest gets a session first, so the
+	 * nonce belongs to this guest. Other sites cannot read the answer.
+	 */
+	public static function send_nonce() {
+		if ( ! WC()->session->has_session() ) {
+			WC()->session->set_customer_session_cookie( true );
+		}
+		wp_send_json_success( array( 'nonce' => wp_create_nonce( self::NONCE ) ) );
+	}
+
+	/**
+	 * Handles the button under the map. Any visitor can buy, so there is no capability to check.
 	 */
 	public static function add_seats() {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		if ( ! check_ajax_referer( self::NONCE, 'nonce', false ) ) {
+			self::refuse( __( 'The shop could not confirm your request. Allow cookies for this site and try again.', 'seatmap-pro-seating' ) );
+		}
 		$product = wc_get_product( isset( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0 );
 		$posted  = isset( $_POST['seats'] ) ? json_decode( sanitize_text_field( wp_unslash( $_POST['seats'] ) ), true ) : null;
-		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		$event_id = Product::event_id( $product );
 		if ( '' === $event_id || ! is_array( $posted ) || ! $posted || ! $product->is_purchasable() || ! $product->is_in_stock() || 'publish' !== $product->get_status() ) {
 			self::refuse( __( 'Tickets are not on sale.', 'seatmap-pro-seating' ) );

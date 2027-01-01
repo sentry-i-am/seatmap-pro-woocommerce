@@ -15,6 +15,11 @@ const mapProgram = () =>
 		}
 	} );
 
+const send = async ( url, fields = {} ) => {
+	const response = await fetch( url, { method: 'POST', body: new URLSearchParams( fields ), credentials: 'same-origin' } );
+	return response.json();
+};
+
 async function start( root ) {
 	const config = JSON.parse( root.dataset.smpro );
 	const find = ( name ) => root.querySelector( `.smpro-${ name }` );
@@ -87,12 +92,13 @@ async function start( root ) {
 		button.disabled = true;
 		say( '' );
 		try {
-			const body = new URLSearchParams( {
+			// The page can come from a cache, so the nonce is requested now.
+			const { data: fresh } = await send( config.nonceUrl );
+			const { success, data } = await send( config.addUrl, {
+				nonce: fresh.nonce,
 				product_id: config.productId,
 				seats: JSON.stringify( selected.map( ( { id, section } ) => ( { id, section } ) ) ),
 			} );
-			const response = await fetch( config.addUrl, { method: 'POST', body, credentials: 'same-origin' } );
-			const { success, data } = await response.json();
 			if ( success ) {
 				window.location.assign( data.cartUrl );
 				return;

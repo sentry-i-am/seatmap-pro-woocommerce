@@ -93,6 +93,7 @@ In **WooCommerce > Status > Logs**, source `seatmap-pro-seating`.
 == Changelog ==
 
 = 0.1.3 =
+* Before seats go into the cart, the plugin checks a nonce, so another site cannot add seats for your buyers. If your site has a page cache, clear it after the update, because product pages from the cache still send the old request.
 * The refund of one seat works with Seatmap Pro 1.77.0 and later, which returns a part of an order with a new call. With an older plugin, the refunded seat stays sold there. The plugin still works with older versions of Seatmap Pro, so if you run Seatmap Pro on your own server, update the plugin first.
 * If a refunded seat does not return to sale, the note in the order names the seat and links to the instructions.
 * With Seatmap Pro before 1.77.0, the plugin asks only once to return one refunded seat. If it gets no answer, the order gets the note at once. A later repeat could return the seat after another buyer has bought it.

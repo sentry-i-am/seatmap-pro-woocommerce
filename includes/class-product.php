@@ -121,14 +121,16 @@ class Product {
 	 * @param \WC_Product $product Product.
 	 */
 	public static function save( $product ) {
-		// WooCommerce checks the nonce and the capability before it calls this hook.
-		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		// The same checks as in WooCommerce, so this method is safe wherever it is called from.
+		$nonce = isset( $_POST['woocommerce_meta_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['woocommerce_meta_nonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'woocommerce_save_data' ) || ! current_user_can( 'edit_post', $product->get_id() ) ) {
+			return;
+		}
 		if ( ! isset( $_POST['seatmap_pro_event_id'] ) ) {
 			return;
 		}
 		$event_id = strtolower( sanitize_text_field( wp_unslash( $_POST['seatmap_pro_event_id'] ) ) );
 		$posted   = isset( $_POST['seatmap_pro_price'] ) ? array_map( 'wc_format_decimal', array_map( 'sanitize_text_field', wp_unslash( (array) $_POST['seatmap_pro_price'] ) ) ) : array();
-		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		if ( '' === $event_id || ! $product->is_type( 'simple' ) ) {
 			$product->delete_meta_data( self::EVENT );
 			$product->delete_meta_data( self::PRICES );
@@ -276,6 +278,7 @@ class Product {
 			'publicKey' => Settings::public_key(),
 			'apiUrl'    => $service . '/api/public/v1.0/',
 			'addUrl'    => \WC_AJAX::get_endpoint( Cart::ACTION ),
+			'nonceUrl'  => \WC_AJAX::get_endpoint( Cart::NONCE_ACTION ),
 			'maxSeats'  => max( 0, Settings::max_seats() - count( Cart::seats( $event_id ) ) ),
 			'inCart'    => array_keys( Cart::seats( $event_id ) ),
 			'prices'    => $prices,

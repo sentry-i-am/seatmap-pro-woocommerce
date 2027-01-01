@@ -75,12 +75,19 @@ class Shop {
 		$product->set_virtual( true );
 		$product->save();
 		foreach ( array( array(), $prices ) as $posted ) {
-			$_POST = array( 'seatmap_pro_event_id' => $event, 'seatmap_pro_price' => $posted );
-			Product::save( $product );
+			$this->save( $product, array( 'seatmap_pro_event_id' => $event, 'seatmap_pro_price' => $posted ) );
 			$product->save();
 		}
-		$_POST = array();
 		return $product;
+	}
+
+	/** Saves the tab of the plugin like the product page in the admin area. */
+	public function save( $product, array $fields, $user = 1 ) {
+		wp_set_current_user( $user );
+		$_POST = $fields + array( 'woocommerce_meta_nonce' => wp_create_nonce( 'woocommerce_save_data' ) );
+		Product::save( $product );
+		$_POST = array();
+		wp_set_current_user( 0 );
 	}
 
 	/** Sends the chosen seats like the button under the map. */
@@ -93,9 +100,21 @@ class Shop {
 	}
 
 	/** Sends any text as the list of seats. */
-	public function post( $product, $seats ) {
-		$_POST = wp_slash( array( 'product_id' => $product->get_id(), 'seats' => $seats ) );
-		$ajax  = static function () {
+	public function post( $product, $seats, $nonce = null ) {
+		$nonce = $nonce ?? $this->nonce();
+		return $this->ajax( array( Cart::class, 'add_seats' ), array( 'product_id' => $product->get_id(), 'seats' => $seats, 'nonce' => $nonce ) );
+	}
+
+	/** Asks for a nonce like the button under the map. */
+	public function nonce() {
+		return $this->ajax( array( Cart::class, 'send_nonce' ) )['data']['nonce'];
+	}
+
+	/** Sends a request and returns the answer. */
+	private function ajax( callable $handler, array $fields = array() ) {
+		$_POST    = wp_slash( $fields );
+		$_REQUEST = $_POST;
+		$ajax     = static function () {
 			return static function () {
 				throw new Stop();
 			};
@@ -104,14 +123,15 @@ class Shop {
 		add_filter( 'wp_die_ajax_handler', $ajax );
 		ob_start();
 		try {
-			Cart::add_seats();
+			$handler();
 		} catch ( Stop $stop ) {
 			unset( $stop );
 		} finally {
 			$answer = ob_get_clean();
 			remove_filter( 'wp_doing_ajax', '__return_true' );
 			remove_filter( 'wp_die_ajax_handler', $ajax );
-			$_POST = array();
+			$_POST    = array();
+			$_REQUEST = array();
 		}
 		return json_decode( $answer, true );
 	}
