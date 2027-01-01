@@ -390,6 +390,61 @@ return array(
 		$rest = array_values( $order->get_items() )[1];
 		wc_create_refund( array( 'order_id' => $order->get_id(), 'amount' => 25, 'line_items' => array( $rest->get_id() => array( 'qty' => 1, 'refund_total' => 25 ) ) ) );
 		same( 'free', $shop->api->state( 102 ), 'last seat' );
+		same( array(), preg_grep( '/revertsale/', $shop->api->calls ), 'calls that a session sale refuses' );
+	},
+
+	'refund: a service before 1.77.0 returns one seat too' => static function ( Shop $shop ) {
+		$shop->api->old = true;
+		$order          = $shop->paid_order( array( 101, 102 ) );
+		$shop->refund( $order, 101 );
+		same( 'free', $shop->api->state( 101 ), 'refunded seat' );
+		same( 'sold', $shop->api->state( 102 ), 'other seat' );
+		same( 0, count( $shop->planned( $order ) ), 'planned attempts' );
+	},
+
+	'refund: a service before 1.77.0 is not asked twice, because the seat may have a new buyer' => static function ( Shop $shop ) {
+		$shop->api->old  = true;
+		$shop->api->lost = 'revertsale';
+		$order           = $shop->paid_order( array( 101, 102 ) );
+		$shop->refund( $order, 101 );
+		same( 'free', $shop->api->state( 101 ), 'refunded seat' );
+		$shop->api->take_by_other( array( 101 ) );
+		foreach ( $shop->planned( $order ) as $action ) {
+			do_action_ref_array( Orders::RELEASE_ACTION, $action->get_args() );
+		}
+		same( 'sold', $shop->api->state( 101 ), 'seat of the new buyer' );
+		has( 'one refunded seat returned to sale: Stalls, row A, seat 1 (seat ID 101).', implode( wp_list_pluck( wc_get_order_notes( array( 'order_id' => $order->get_id() ) ), 'content' ) ), 'note' );
+	},
+
+	'refund: a seat without an answer is returned later, and only this seat' => static function ( Shop $shop ) {
+		$order           = $shop->paid_order( array( 101, 102 ) );
+		$shop->api->down = array( '/release-items' );
+		$shop->refund( $order, 101 );
+		same( 'sold', $shop->api->state( 101 ), 'seat before' );
+		same( array(), preg_grep( '/revertsale/', $shop->api->calls ), 'calls after a lost answer' );
+		$actions = $shop->planned( $order );
+		same( 1, count( $actions ), 'planned attempts' );
+		$shop->api->down = array();
+		do_action_ref_array( Orders::RELEASE_ACTION, $actions[0]->get_args() );
+		same( 'free', $shop->api->state( 101 ), 'seat after' );
+		same( 'sold', $shop->api->state( 102 ), 'other seat' );
+	},
+
+	'refund: a repeated return leaves the seat to its new buyer' => static function ( Shop $shop ) {
+		$order   = $shop->paid_order( array( 101, 102 ) );
+		$session = $order->get_meta( Orders::SESSIONS )[ Fake_Api::EVENT ]['session'];
+		$shop->refund( $order, 101 );
+		$shop->api->take_by_other( array( 101 ) );
+		Orders::retry_release( $order->get_id(), Fake_Api::EVENT, $session, 101, 2 );
+		same( 'sold', $shop->api->state( 101 ), 'seat of the new buyer' );
+		same( 0, count( $shop->planned( $order ) ), 'planned attempts' );
+	},
+
+	'refund: an unknown session is not taken for an old service' => static function ( Shop $shop ) {
+		$order = $shop->paid_order( array( 101 ) );
+		Orders::retry_release( $order->get_id(), Fake_Api::EVENT, 'session-unknown', 101, 1 );
+		same( array(), preg_grep( '/revertsale/', $shop->api->calls ), 'calls' );
+		same( 1, count( $shop->planned( $order ) ), 'planned attempts' );
 	},
 
 	'refund: money without a line keeps the seats' => static function ( Shop $shop ) {
@@ -428,6 +483,23 @@ return array(
 		$shop->api->down = array();
 		do_action_ref_array( Orders::RELEASE_ACTION, reset( $actions )->get_args() );
 		same( 'free', $shop->api->state( 101 ), 'seat after' );
+	},
+
+	'release: the note after the last attempt says what to return by hand' => static function ( Shop $shop ) {
+		$order           = $shop->paid_order( array( 101, 102 ) );
+		$session         = $order->get_meta( Orders::SESSIONS )[ Fake_Api::EVENT ]['session'];
+		$shop->api->down = array( '/release' );
+		$notes           = static function () use ( $order ) {
+			return preg_grep( '/^Attention/', wp_list_pluck( wc_get_order_notes( array( 'order_id' => $order->get_id() ) ), 'content' ) );
+		};
+		Orders::retry_release( $order->get_id(), Fake_Api::EVENT, $session, 101, Orders::MAX_ATTEMPTS );
+		same( 1, count( $notes() ), 'notes about one seat' );
+		has( 'one refunded seat returned to sale: Stalls, row A, seat 1 (seat ID 101).', implode( $notes() ), 'note about one seat' );
+		Orders::retry_release( $order->get_id(), Fake_Api::EVENT, $session, 0, Orders::MAX_ATTEMPTS );
+		same( 2, count( $notes() ), 'notes' );
+		has( 'the seats of this order returned to sale.', implode( $notes() ), 'note about the order' );
+		same( 2, substr_count( implode( $notes() ), Orders::GUIDE ), 'links to the instructions' );
+		same( 0, count( $shop->planned( $order ) ), 'planned attempts' );
 	},
 
 	'release: a trashed unpaid order returns its seats, a paid one keeps them' => static function ( Shop $shop ) {

@@ -28,6 +28,12 @@ class Fake_Api {
 	/** @var string Part of an address whose answers break off in the middle. */
 	public $cut = '';
 
+	/** @var string Part of an address that does its work but whose answers never arrive. */
+	public $lost = '';
+
+	/** @var bool Whether the service is older than 1.77.0: without release-items, and with revertsale for any seat. */
+	public $old = false;
+
 	/** @var array<int,int> Price groups that changed, by seat. */
 	public $groups = array();
 
@@ -94,6 +100,9 @@ class Fake_Api {
 			return $this->reply( 401, array() );
 		}
 		list( $status, $data ) = $this->route( $args['method'], $path, isset( $args['body'] ) ? json_decode( $args['body'], true ) : null, $args['headers'] );
+		if ( $this->lost && false !== strpos( $path, $this->lost ) ) {
+			return new \WP_Error( 'timeout', 'No answer' );
+		}
 		return $this->reply( $status, $data );
 	}
 
@@ -130,16 +139,26 @@ class Fake_Api {
 			$this->sessions[ $id ] = array( 'event' => $body['eventId'], 'state' => 'open', 'seats' => array() );
 			return array( 200, array( 'sessionId' => $id ) );
 		}
-		if ( preg_match( '#^(public|private)/v2.0/session/([^/]+)/(\w+)$#', $path, $match ) ) {
+		if ( $this->old && false !== strpos( $path, '/release-items' ) ) {
+			return array( 404, array( 'status' => 404, 'title' => 'Not Found' ) );
+		}
+		if ( preg_match( '#^(public|private)/v2.0/session/([^/]+)/([\w-]+)$#', $path, $match ) ) {
 			return isset( $this->sessions[ $match[2] ] ) ? $this->act( $match[2], $match[3], $body ) : $this->refuse( 404, 'ENTITY_NOT_FOUND' );
 		}
 		if ( 0 === strpos( $path, 'private/v2.0/booking/revertsale?' ) ) {
 			$seats = array_column( $body['seats'], 'id' );
-			if ( array_diff( $seats, $this->sessions[ $body['sessionId'] ]['seats'] ?? array() ) ) {
-				return $this->refuse( 409, 'NOT_OWNER' );
+			if ( ! $this->old ) {
+				return $this->refuse( 409, 'SESSION_SOLD', $seats );
 			}
-			$this->sessions[ $body['sessionId'] ]['seats'] = array_values( array_diff( $this->sessions[ $body['sessionId'] ]['seats'], $seats ) );
-			return array( 200, true );
+			// Like the real service, this does not ask who bought the seats.
+			$returned = 0;
+			foreach ( $this->sessions as &$session ) {
+				if ( 'sold' === $session['state'] ) {
+					$returned        += count( array_intersect( $session['seats'], $seats ) );
+					$session['seats'] = array_values( array_diff( $session['seats'], $seats ) );
+				}
+			}
+			return array( 200, $returned > 0 );
 		}
 		return $this->refuse( 404, 'NO_SUCH_ADDRESS' );
 	}
@@ -149,7 +168,7 @@ class Fake_Api {
 		$session = &$this->sessions[ $id ];
 		$state   = $session['state'];
 		if ( 'dead' === $state ) {
-			return $this->refuse( 409, 'SESSION_DEAD' );
+			return 'release-items' === $action ? array( 200, array( 'sessionId' => $id, 'cart' => array( 'seats' => array() ) ) ) : $this->refuse( 409, 'SESSION_DEAD' );
 		}
 		switch ( $action ) {
 			case 'lock':
@@ -183,6 +202,13 @@ class Fake_Api {
 					return $this->refuse( 409, 'SESSION_NOT_CONFIRMED' );
 				}
 				$session = array( 'state' => 'dead', 'seats' => array() ) + $session;
+				break;
+			case 'release-items':
+				if ( 'sold' !== $state ) {
+					return $this->refuse( 409, 'SESSION_NOT_CONFIRMED' );
+				}
+				$session['seats'] = array_values( array_diff( $session['seats'], $body['seats'] ) );
+				$session['state'] = $session['seats'] ? 'sold' : 'dead';
 				break;
 			case 'cancel':
 				$session = array( 'state' => 'dead', 'seats' => array() ) + $session;
